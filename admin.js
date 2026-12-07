@@ -455,9 +455,9 @@ function schedulePanel(p){
         <div class="schedule-bulk-actions"><span id="scheduleSelectedCount">${selectedScheduleIds.size}개 선택</span><button class="btn danger" id="deleteSelected" ${selectedScheduleIds.size?'':'disabled'}>선택 삭제</button></div>
       </div>
     </div>
-    <div class="table-wrap schedule-table-wrap"><table class="table schedule-table"><thead><tr><th class="check-col"></th><th>날짜</th><th>시간</th><th>카테고리</th><th>일정명</th><th>인원</th><th>벙주</th><th>상태</th><th>대기</th><th>관리</th></tr></thead><tbody>${rows.map(x=>{
+    <div class="table-wrap schedule-table-wrap"><table class="table schedule-table"><thead><tr><th class="check-col"></th><th>날짜</th><th>시간</th><th>카테고리</th><th>일정명<span class="schedule-mobile-edit-hint"> (수정)</span></th><th>인원</th><th>벙주</th><th>상태</th><th>대기</th><th class="schedule-desktop-manage">관리</th></tr></thead><tbody>${rows.map(x=>{
       const cancelled=isCancelledStatus(x.status),moved=isMovedStatus(x.status);
-      return `<tr class="${cancelled?'cancelled-row':moved?'moved-row':''}"><td class="check-col"><input class="schedule-check" type="checkbox" data-schedule-check="${x.id}" ${selectedScheduleIds.has(x.id)?'checked':''}></td><td><span class="schedule-date-desktop">${fmtDate(x.event_date)}</span><span class="schedule-date-mobile">${compactScheduleDate(x.event_date)}</span></td><td>${(x.event_time||'').slice(0,5)}</td><td>${tag(x.category)}</td><td><b>${esc(x.title)}</b>${x.wait_origin_title?'<small class="schedule-wait-origin" title="'+esc(x.wait_origin_title)+'">대기 확정</small>':''}</td><td>${x.people||'-'}명</td><td>${esc(x.manager||'')}</td><td><span class="schedule-status ${cancelled?'cancelled':moved?'moved':''}">${scheduleStatusLabel(x.status)}</span></td><td>${scheduleWaitSummaryHtml(x)}</td><td><div class="actions"><button class="icon-btn" data-edit="${x.id}">✎</button><button class="icon-btn" data-del="${x.id}">♲</button></div></td></tr>`
+      return `<tr class="${cancelled?'cancelled-row':moved?'moved-row':''}"><td class="check-col"><input class="schedule-check" type="checkbox" data-schedule-check="${x.id}" ${selectedScheduleIds.has(x.id)?'checked':''}></td><td><span class="schedule-date-desktop">${fmtDate(x.event_date)}</span><span class="schedule-date-mobile">${compactScheduleDate(x.event_date)}</span></td><td>${(x.event_time||'').slice(0,5)}</td><td>${tag(x.category)}</td><td><b class="schedule-desktop-title">${esc(x.title)}</b><button type="button" class="schedule-mobile-edit" data-schedule-mobile-edit="${esc(x.id)}" aria-label="${esc(x.title)} ${x.wait_replaced?'이동 이력':'수정'}"><span>${esc(x.title)}</span><span class="schedule-mobile-edit-icon" aria-hidden="true">✎</span></button>${x.wait_origin_title?'<small class="schedule-wait-origin" title="'+esc(x.wait_origin_title)+'">대기 확정</small>':''}</td><td>${x.people||'-'}명</td><td>${esc(x.manager||'')}</td><td><span class="schedule-status ${cancelled?'cancelled':moved?'moved':''}">${scheduleStatusLabel(x.status)}</span></td><td>${scheduleWaitSummaryHtml(x)}</td><td class="schedule-desktop-manage"><div class="actions"><button class="icon-btn" data-edit="${x.id}">✎</button><button class="icon-btn" data-del="${x.id}">♲</button></div></td></tr>`
     }).join('')||'<tr><td colspan="10">해당 일정이 없습니다.</td></tr>'}</tbody></table></div>`;
 
   document.getElementById('add').onclick=()=>scheduleModal();
@@ -491,6 +491,10 @@ function schedulePanel(p){
     await loadAll();schedulePanel(p);toast('선택한 일정을 삭제했습니다.');
   };
   wireRows('schedules',scheduleModal);
+  p.querySelectorAll('[data-schedule-mobile-edit]').forEach(btn=>btn.onclick=()=>{
+    const row=data.schedules.find(x=>String(x.id)===btn.dataset.scheduleMobileEdit);
+    if(row)scheduleModal(row);
+  });
   document.querySelectorAll('[data-wait-manage]').forEach(btn=>btn.onclick=()=>{const schedule=data.schedules.find(x=>String(x.id)===String(btn.dataset.waitManage));if(schedule)scheduleWaitManageModal(schedule)});
 }
 
@@ -507,7 +511,7 @@ function normalizeManualTime(v=''){
 function scheduleModal(x={}){
   if(x.wait_replaced){scheduleWaitManageModal(x);return;}
   const currentStatus=isCancelledStatus(x.status)?'취소':isMovedStatus(x.status)?'이동':'예약';
-  showModal(x.id?'일정 수정':'일정 추가',`<div class="form-grid schedule-form"><div><label class="label">날짜</label><input id="f_date" class="field" type="date" value="${x.event_date||todayYmd()}"></div><div><label class="label">시간</label><input id="f_time" class="field" type="text" inputmode="numeric" maxlength="5" placeholder="예: 19:30" value="${esc((x.event_time||'18:00').slice(0,5))}"></div><div><label class="label">카테고리</label><select id="f_cat" class="field">${CFG.categories.map(c=>`<option value="${c.value}" ${x.category===c.value?'selected':''}>${c.label}</option>`).join('')}</select></div><div><label class="label">인원</label><input id="f_people" class="field" type="number" min="1" value="${x.people||4}"></div><div class="full"><label class="label">일정명</label><input id="f_title" class="field" value="${esc(x.title||'')}"></div><div><div class="label-row"><label class="label">벙주</label><label class="venue-flex-check wait-allow-check"><input id="f_wait_allowed" type="checkbox" ${x.wait_allowed?'checked':''}> 대기 허용</label></div><input id="f_manager" class="field" value="${esc(x.manager||'')}"></div><div><label class="label">상태</label><select id="f_status" class="field"><option value="예약" ${currentStatus==='예약'?'selected':''}>예약</option><option value="취소" ${currentStatus==='취소'?'selected':''}>취소</option>${currentStatus==='이동'?'<option value="이동" selected disabled hidden>이동 (기존 기록)</option>':''}</select></div><div class="full"><label class="label">메모</label><textarea id="f_note" class="field" rows="2" placeholder="필요할 때만 입력">${esc(x.note||'')}</textarea></div></div>`,async m=>{
+  showModal(x.id?'일정 수정':'일정 추가',`<div class="form-grid schedule-form"><div><label class="label">날짜</label><input id="f_date" class="field" type="date" value="${x.event_date||todayYmd()}"></div><div><label class="label" for="f_time">시간</label><div class="schedule-time-input"><input id="f_time" class="field" type="text" inputmode="numeric" maxlength="5" placeholder="예: 1930" value="${esc((x.event_time||'18:00').slice(0,5))}"><button class="btn schedule-time-clear" id="scheduleTimeClear" type="button" aria-label="입력한 시간 지우기">지우기</button></div></div><div><label class="label">카테고리</label><select id="f_cat" class="field">${CFG.categories.map(c=>`<option value="${c.value}" ${x.category===c.value?'selected':''}>${c.label}</option>`).join('')}</select></div><div><label class="label">인원</label><input id="f_people" class="field" type="number" min="1" value="${x.people||4}"></div><div class="full"><label class="label">일정명</label><input id="f_title" class="field" value="${esc(x.title||'')}"></div><div><div class="label-row"><label class="label">벙주</label><label class="venue-flex-check wait-allow-check"><input id="f_wait_allowed" type="checkbox" ${x.wait_allowed?'checked':''}> 대기 허용</label></div><input id="f_manager" class="field" value="${esc(x.manager||'')}"></div><div><label class="label">상태</label><select id="f_status" class="field"><option value="예약" ${currentStatus==='예약'?'selected':''}>예약</option><option value="취소" ${currentStatus==='취소'?'selected':''}>취소</option>${currentStatus==='이동'?'<option value="이동" selected disabled hidden>이동 (기존 기록)</option>':''}</select></div><div class="full"><label class="label">메모</label><textarea id="f_note" class="field" rows="2" placeholder="필요할 때만 입력">${esc(x.note||'')}</textarea></div></div>`,async m=>{
     const row={
       event_date:m.querySelector('#f_date').value,
       event_time:normalizeManualTime(m.querySelector('#f_time').value),
@@ -528,6 +532,26 @@ function scheduleModal(x={}){
   const scheduleModalEl=document.querySelector('#modal .modal');
   if(scheduleModalEl)scheduleModalEl.classList.add('schedule-modal');
   const timeInput=document.getElementById('f_time');
+  const timeClear=document.getElementById('scheduleTimeClear');
+  if(timeInput&&timeClear)timeClear.onclick=()=>{timeInput.value='';timeInput.focus();};
+  if(x.id&&scheduleModalEl){
+    const foot=scheduleModalEl.querySelector('.modal-foot');
+    const save=foot.querySelector('#modalSave');
+    const del=document.createElement('button');
+    del.type='button';del.className='btn danger schedule-mobile-delete';del.textContent='일정 삭제';
+    foot.prepend(del);
+    del.onclick=async()=>{
+      if(save.disabled||del.disabled)return;
+      if(!confirm(`${x.title}\n이 일정을 삭제할까요?\n삭제 후에는 복구할 수 없습니다.`))return;
+      del.disabled=true;save.disabled=true;
+      try{
+        await DOTT_DB.remove('schedules',x.id);
+        scheduleModalEl.querySelector('[data-close]').click();
+        selectedScheduleIds.delete(x.id);
+        await loadAll();renderAdmin();toast('삭제했습니다.');
+      }catch(e){alert(e.message||e)}finally{del.disabled=false;save.disabled=false}
+    };
+  }
   if(timeInput){
     timeInput.addEventListener('blur',()=>{
       if(!timeInput.value.trim())return;
