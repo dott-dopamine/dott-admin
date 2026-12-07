@@ -1,2 +1,17 @@
 <!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1D314D"><title>DOTT ADMIN | 도파민 운영진 관리실</title><link rel="stylesheet" href="styles.css?v=admin-20261205-rental-toolbar-alignment-v1"><link rel="stylesheet" href="admin-theme.css?v=admin-20261205-global-member-link-removal-v1"><link rel="stylesheet" href="stats.css?v=admin-v11-mobile-scroll"></head><body class="dott-admin"><div class="shell" id="app"><main class="loading">관리실 연결 중…</main></div><div class="modal-backdrop" id="modal"></div><script src="bootstrap.js?v=admin-20261205-global-member-link-removal-v1" data-entry="admin.js?entry=admin-20261205-global-member-link-removal-v1"></script></body></html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#1D314D"><title>DOTT ADMIN | 도파민 운영진 관리실</title><link rel="stylesheet" href="styles.css?v=admin-20261205-rental-toolbar-alignment-v1"><link rel="stylesheet" href="admin-theme.css?v=admin-20261205-global-member-link-removal-v1"><link rel="stylesheet" href="stats.css?v=admin-v11-mobile-scroll"><style id="admin-schedule-mobile-v1">
+/* DOTT ADMIN · schedule mobile editing and manual time reset · 2026-12-07 */
+.dott-admin .schedule-mobile-edit,.dott-admin .schedule-mobile-edit-hint,.dott-admin .schedule-mobile-delete{display:none}
+.dott-admin .schedule-time-input{display:flex;align-items:stretch;gap:5px;min-width:0}
+.dott-admin .schedule-time-input #f_time{flex:1 1 0;width:0!important;min-width:0!important}
+.dott-admin .schedule-time-clear{flex:0 0 auto;white-space:nowrap;padding:0 8px;font-size:11px;color:#38516f;background:#f1f5fa;border-color:#d4deeb}
+@media(max-width:700px){
+  .dott-admin .schedule-table .schedule-desktop-manage,.dott-admin .schedule-table .schedule-desktop-title{display:none!important}
+  .dott-admin .schedule-table .schedule-mobile-edit-hint{display:inline;color:#4168b1;font-size:inherit}
+  .dott-admin .schedule-table .schedule-mobile-edit{display:flex;align-items:center;gap:3px;width:100%;min-width:0;min-height:20px;padding:0;border:0;background:transparent;text-align:left;color:inherit;font:inherit;font-weight:600}
+  .dott-admin .schedule-mobile-edit>span:first-child{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dott-admin .schedule-mobile-edit-icon{flex:0 0 auto;color:#4168b1;font-size:11px;line-height:1}
+  .dott-admin .schedule-modal .schedule-mobile-delete{display:inline-flex;align-items:center;justify-content:center;margin-right:auto}
+  .dott-admin .schedule-modal .modal-body{overflow-y:auto;overscroll-behavior:contain}
+}
+</style></head><body class="dott-admin"><div class="shell" id="app"><main class="loading">관리실 연결 중…</main></div><div class="modal-backdrop" id="modal"></div><script src="bootstrap.js?v=admin-20261205-global-member-link-removal-v1" data-entry="admin.js?entry=admin-20261207-schedule-mobile-edit-v1"></script></body></html>
