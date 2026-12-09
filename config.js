@@ -2,7 +2,7 @@ window.DOTT_CONFIG = {
   siteTitle: 'DOTT ADMIN',
   siteSubtitle: '도파민 운영진 관리실',
   backend: 'supabase',
-  publicSiteUrl: 'https://dott-dopamin.github.io/dott/',
+  publicSiteUrl: 'https://dott-dopamine.github.io/dott/',
   supabaseUrl: 'https://rblwvzokyblnmmdscvsd.supabase.co',
   supabaseKey: 'sb_publishable_wp_40b8UIumyLkLhvflzTw_08EaA1wZ',
   categories: [
