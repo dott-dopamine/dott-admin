@@ -1920,6 +1920,7 @@ async function waitPrintWindowImages(doc){
 }
 // Monthly accounting PDFs: report only, directly downloaded (PC / mobile).
 let accountingReportPdfLibraryPromise=null;
+let accountingReportCanvasLibraryPromise=null;
 function ensureAccountingReportPdfLibrary(){
   if(window.html2pdf)return Promise.resolve(window.html2pdf);
   if(accountingReportPdfLibraryPromise)return accountingReportPdfLibraryPromise;
@@ -1935,14 +1936,37 @@ function ensureAccountingReportPdfLibrary(){
   }).catch(error=>{accountingReportPdfLibraryPromise=null;throw error;});
   return accountingReportPdfLibraryPromise;
 }
+function ensureAccountingReportCanvasLibrary(){
+  if(typeof window.html2canvas==='function')return Promise.resolve(window.html2canvas);
+  if(accountingReportCanvasLibraryPromise)return accountingReportCanvasLibraryPromise;
+  accountingReportCanvasLibraryPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+    script.crossOrigin='anonymous';
+    script.referrerPolicy='no-referrer';
+    script.onload=()=>typeof window.html2canvas==='function'?resolve(window.html2canvas):reject(new Error('보고서 화면 변환 모듈을 초기화하지 못했습니다.'));
+    script.onerror=()=>{script.remove();reject(new Error('보고서 화면 변환 모듈을 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.'));};
+    document.head.appendChild(script);
+  }).catch(error=>{accountingReportCanvasLibraryPromise=null;throw error;});
+  return accountingReportCanvasLibraryPromise;
+}
 function accountingReportPdfStyles(){
-  // Reuse the report's existing A4 print design, scoped so the live admin UI is unchanged.
-  return printWindowBaseCss().split('.print-receipt-appendix{')[0]
+  // The approved A4 design, restricted to the export root.
+  const base=printWindowBaseCss().split('.print-receipt-appendix{')[0]
     .replace(/@page\{[^}]*\}/,'')
     .replace(/\*\{box-sizing:border-box\}/,'#dott-accounting-pdf, #dott-accounting-pdf *{box-sizing:border-box}')
     .replace(/html,body\{([^}]*)\}/,'#dott-accounting-pdf{$1}')
     .replace(/body\{font-size:12px\}/,'#dott-accounting-pdf{font-size:12px}')
     .replace(/\.accounting-report\.final-report|\.final-report|\.money-in|\.money-out|\.money-payable/g,selector=>'#dott-accounting-pdf '+selector);
+  return base+[
+    '#dott-accounting-pdf{width:700px!important;max-width:none!important;overflow:visible!important}',
+    '#dott-accounting-pdf .accounting-report.final-report{width:700px!important;max-width:none!important;min-width:0!important;transform:none!important}',
+    '#dott-accounting-pdf .final-report .fr-cards{grid-template-columns:repeat(4,minmax(0,1fr))!important}',
+    '#dott-accounting-pdf .final-report .fr-cats{grid-template-columns:repeat(5,minmax(0,1fr))!important}',
+    '#dott-accounting-pdf .final-report table{table-layout:fixed!important;width:100%!important;max-width:100%!important;min-width:0!important;font-size:10px!important}',
+    '#dott-accounting-pdf .final-report th,#dott-accounting-pdf .final-report td{padding:6px 4px!important;white-space:normal!important;overflow-wrap:anywhere!important}',
+    '#dott-accounting-pdf .final-report .fr-sec:last-child{margin-bottom:0!important}'
+  ].join('\n');
 }
 async function downloadAccountingReportPdf(button){
   const originalLabel=button?.textContent;
@@ -1951,17 +1975,16 @@ async function downloadAccountingReportPdf(button){
   try{
     const report=document.querySelector('.accounting-report.final-report');
     if(!report)throw new Error('회계 보고서 화면을 찾지 못했습니다.');
-    const makePdf=await ensureAccountingReportPdfLibrary();
-    const month=acctMonthKey();
-    const filename='DOTT_'+month.replace('-','')+'_월별회계보고서.pdf';
+    // Capture at x=0, not in the old negative-left HTML staging node.
+    const [makePdf,html2canvas]=await Promise.all([
+      ensureAccountingReportPdfLibrary(),ensureAccountingReportCanvasLibrary()
+    ]);
+    const filename='DOTT_'+acctMonthKey().slice(0,7).replace('-','')+'_월별회계보고서.pdf';
 
-    // Use a fixed A4 print width regardless of the device's viewport.
-    // The staging parent is offscreen; the exported child has no offscreen positioning.
     staging=document.createElement('div');
-    staging.style.cssText='position:fixed;left:-15000px;top:0;width:700px;pointer-events:none;z-index:-1';
+    staging.style.cssText='position:fixed;left:0;top:0;width:700px;z-index:-1;pointer-events:none;visibility:visible;overflow:visible';
     const exportRoot=document.createElement('div');
     exportRoot.id='dott-accounting-pdf';
-    exportRoot.style.width='700px';
     exportRoot.appendChild(report.cloneNode(true));
     staging.appendChild(exportRoot);
     style=document.createElement('style');
@@ -1970,19 +1993,34 @@ async function downloadAccountingReportPdf(button){
     document.body.appendChild(staging);
     if(document.fonts?.ready)await document.fonts.ready;
 
-    // Lower the canvas resolution on long/mobile reports to avoid iOS canvas-memory limits.
+    const reportRect=exportRoot.getBoundingClientRect();
+    const lastSection=exportRoot.querySelector('.final-report .fr-sec:last-child');
+    const lastBottom=lastSection?.getBoundingClientRect().bottom||reportRect.bottom;
+    const contentHeight=Math.ceil(Math.max(100,lastBottom-reportRect.top+12));
+    const reportWidth=700;
+    if(exportRoot.scrollWidth>reportWidth+5){
+      throw new Error('보고서 표가 A4 너비를 초과했습니다. 보고서 내역을 확인해 주세요.');
+    }
     const mobile=/iPad|iPhone|iPod|Android/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches;
     const maxPixels=mobile?10000000:40000000;
-    const scale=Math.min(mobile?1.4:1.8,Math.sqrt(maxPixels/(700*Math.max(exportRoot.scrollHeight,1050))));
+    const scale=Math.min(mobile?1.4:1.8,Math.sqrt(maxPixels/(reportWidth*contentHeight)));
     if(scale<0.65)throw new Error('보고서 내역이 너무 많아 한 번에 PDF로 변환할 수 없습니다.');
+
+    // Hand an already-rendered canvas to html2pdf. Do not clone the HTML again.
+    const canvas=await html2canvas(exportRoot,{
+      backgroundColor:'#fff',scale,scrollX:0,scrollY:0,
+      x:0,y:0,width:reportWidth,height:contentHeight,
+      windowWidth:1024,windowHeight:900,useCORS:true,logging:false
+    });
+    if(canvas.width<reportWidth*scale*0.95||canvas.height<contentHeight*scale*0.95){
+      throw new Error('보고서 이미지의 일부가 잘려 PDF 생성을 중단했습니다.');
+    }
     const blob=await makePdf().set({
       margin:[12,12,12,12],
       filename,
       image:{type:'jpeg',quality:0.96},
-      html2canvas:{scale,backgroundColor:'#fff',windowWidth:1024,scrollY:0,useCORS:true},
-      jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
-      pagebreak:{mode:['css','legacy'],avoid:['tr','.fr-card','.fr-total','.fr-unpaidhead','.fr-cat']}
-    }).from(exportRoot).outputPdf('blob');
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true}
+    }).from(canvas).outputPdf('blob');
     if(!(blob instanceof Blob)||blob.size<100)throw new Error('PDF 파일을 완성하지 못했습니다.');
 
     const url=URL.createObjectURL(blob);
