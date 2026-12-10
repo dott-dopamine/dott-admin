@@ -1918,19 +1918,18 @@ async function waitPrintWindowImages(doc){
     img.addEventListener('error',()=>reject(new Error('영수증 이미지를 인쇄 창에 불러오지 못했습니다.')),{once:true});
   })));
 }
-// Monthly accounting PDFs: report only, directly downloaded (PC / mobile).
+// Monthly accounting PDFs: report only, direct download, lossless high-DPI A4 pages.
 let accountingReportPdfLibraryPromise=null;
 let accountingReportCanvasLibraryPromise=null;
 function ensureAccountingReportPdfLibrary(){
-  if(window.html2pdf)return Promise.resolve(window.html2pdf);
+  if(window.jspdf?.jsPDF)return Promise.resolve(window.jspdf.jsPDF);
   if(accountingReportPdfLibraryPromise)return accountingReportPdfLibraryPromise;
   accountingReportPdfLibraryPromise=new Promise((resolve,reject)=>{
     const script=document.createElement('script');
-    script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
-    script.integrity='sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==';
+    script.src='https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
     script.crossOrigin='anonymous';
     script.referrerPolicy='no-referrer';
-    script.onload=()=>window.html2pdf?resolve(window.html2pdf):reject(new Error('PDF 생성 모듈을 초기화하지 못했습니다.'));
+    script.onload=()=>window.jspdf?.jsPDF?resolve(window.jspdf.jsPDF):reject(new Error('PDF 생성 모듈을 초기화하지 못했습니다.'));
     script.onerror=()=>{script.remove();reject(new Error('PDF 생성 모듈을 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.'));};
     document.head.appendChild(script);
   }).catch(error=>{accountingReportPdfLibraryPromise=null;throw error;});
@@ -1951,7 +1950,7 @@ function ensureAccountingReportCanvasLibrary(){
   return accountingReportCanvasLibraryPromise;
 }
 function accountingReportPdfStyles(){
-  // The approved A4 design, restricted to the export root.
+  // Match the approved monthly report design without changing the live screen.
   const base=printWindowBaseCss().split('.print-receipt-appendix{')[0]
     .replace(/@page\{[^}]*\}/,'')
     .replace(/\*\{box-sizing:border-box\}/,'#dott-accounting-pdf, #dott-accounting-pdf *{box-sizing:border-box}')
@@ -1971,16 +1970,21 @@ function accountingReportPdfStyles(){
 async function downloadAccountingReportPdf(button){
   const originalLabel=button?.textContent;
   let staging=null,style=null;
-  if(button){button.disabled=true;button.textContent='PDF 생성 중...';}
+  if(button){button.disabled=true;button.textContent='고화질 PDF 생성 중...';}
   try{
     const report=document.querySelector('.accounting-report.final-report');
     if(!report)throw new Error('회계 보고서 화면을 찾지 못했습니다.');
-    // Capture at x=0, not in the old negative-left HTML staging node.
-    const [makePdf,html2canvas]=await Promise.all([
+    const [JsPDF,html2canvas]=await Promise.all([
       ensureAccountingReportPdfLibrary(),ensureAccountingReportCanvasLibrary()
     ]);
     const filename='DOTT_'+acctMonthKey().slice(0,7).replace('-','')+'_월별회계보고서.pdf';
+    const reportWidth=700;
+    const paperWidthMm=210,paperHeightMm=297,marginMm=12;
+    const contentWidthMm=paperWidthMm-marginMm*2;
+    const contentHeightMm=paperHeightMm-marginMm*2;
+    const maxPageCssHeight=Math.floor(reportWidth*contentHeightMm/contentWidthMm);
 
+    // Anchor export at x=0. Avoid the negative-offset clipping bug from v1.
     staging=document.createElement('div');
     staging.style.cssText='position:fixed;left:0;top:0;width:700px;z-index:-1;pointer-events:none;visibility:visible;overflow:visible';
     const exportRoot=document.createElement('div');
@@ -1993,34 +1997,53 @@ async function downloadAccountingReportPdf(button){
     document.body.appendChild(staging);
     if(document.fonts?.ready)await document.fonts.ready;
 
-    const reportRect=exportRoot.getBoundingClientRect();
-    const lastSection=exportRoot.querySelector('.final-report .fr-sec:last-child');
-    const lastBottom=lastSection?.getBoundingClientRect().bottom||reportRect.bottom;
-    const contentHeight=Math.ceil(Math.max(100,lastBottom-reportRect.top+12));
-    const reportWidth=700;
-    if(exportRoot.scrollWidth>reportWidth+5){
-      throw new Error('보고서 표가 A4 너비를 초과했습니다. 보고서 내역을 확인해 주세요.');
-    }
-    const mobile=/iPad|iPhone|iPod|Android/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches;
-    const maxPixels=mobile?10000000:40000000;
-    const scale=Math.min(mobile?1.4:1.8,Math.sqrt(maxPixels/(reportWidth*contentHeight)));
-    if(scale<0.65)throw new Error('보고서 내역이 너무 많아 한 번에 PDF로 변환할 수 없습니다.');
+    const rootBounds=exportRoot.getBoundingClientRect();
+    const finalSection=exportRoot.querySelector('.final-report .fr-sec:last-child');
+    const lastBottom=finalSection?.getBoundingClientRect().bottom||rootBounds.bottom;
+    const totalHeight=Math.ceil(Math.max(100,lastBottom-rootBounds.top+12));
+    if(exportRoot.scrollWidth>reportWidth+5)throw new Error('보고서 표가 A4 너비를 초과했습니다.');
 
-    // Hand an already-rendered canvas to html2pdf. Do not clone the HTML again.
-    const canvas=await html2canvas(exportRoot,{
-      backgroundColor:'#fff',scale,scrollX:0,scrollY:0,
-      x:0,y:0,width:reportWidth,height:contentHeight,
-      windowWidth:1024,windowHeight:900,useCORS:true,logging:false
-    });
-    if(canvas.width<reportWidth*scale*0.95||canvas.height<contentHeight*scale*0.95){
-      throw new Error('보고서 이미지의 일부가 잘려 PDF 생성을 중단했습니다.');
+    // Capture every A4 page independently. This keeps both mobile and PC
+    // at readable print resolution without creating one enormous canvas.
+    const mobile=/iPad|iPhone|iPod|Android/i.test(navigator.userAgent)||window.matchMedia('(max-width:700px)').matches;
+    const dpiScale=mobile?2.25:2.75; // approx. 215 dpi mobile / 263 dpi desktop
+    const pdf=new JsPDF({orientation:'portrait',unit:'mm',format:'a4',compress:true});
+    const rootTop=rootBounds.top;
+    const cutNodes=[...exportRoot.querySelectorAll('.final-report tr,.final-report .fr-card,.final-report .fr-cat,.final-report .fr-total,.final-report .fr-sec>h3,.final-report .fr-unpaidhead')];
+    let offset=0,page=0;
+    while(offset<totalHeight){
+      let next=Math.min(totalHeight,offset+maxPageCssHeight);
+      if(next<totalHeight){
+        // Prevent rows or small report widgets from being cut across pages.
+        for(const node of cutNodes){
+          const rect=node.getBoundingClientRect();
+          const top=rect.top-rootTop,bottom=rect.bottom-rootTop;
+          if(top<next&&bottom>next&&top>offset+180){next=Math.floor(top);break;}
+        }
+      }
+      const sectionHeight=next-offset;
+      if(sectionHeight<=0)throw new Error('보고서 페이지를 나누지 못했습니다.');
+      const canvas=await html2canvas(exportRoot,{
+        backgroundColor:'#fff',scale:dpiScale,
+        scrollX:0,scrollY:0,x:0,y:offset,
+        width:reportWidth,height:sectionHeight,
+        windowWidth:1024,windowHeight:Math.max(900,totalHeight+100),
+        useCORS:true,logging:false
+      });
+      if(canvas.width<reportWidth*dpiScale*0.95||canvas.height<sectionHeight*dpiScale*0.95){
+        throw new Error('보고서 이미지 일부가 잘려 PDF 생성을 중단했습니다.');
+      }
+      if(page++)pdf.addPage('a4','portrait');
+      // Lossless PNG; direct addImage preserves original canvas pixels.
+      // Previous html2pdf canvas conversion reduced pages to ~96 dpi JPEG.
+      pdf.addImage(canvas.toDataURL('image/png'),'PNG',
+        marginMm,marginMm,contentWidthMm,sectionHeight*contentWidthMm/reportWidth,
+        undefined,'FAST');
+      canvas.width=1;canvas.height=1;
+      offset=next;
     }
-    const blob=await makePdf().set({
-      margin:[12,12,12,12],
-      filename,
-      image:{type:'jpeg',quality:0.96},
-      jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true}
-    }).from(canvas).outputPdf('blob');
+    if(!page)throw new Error('보고서 PDF 페이지를 만들지 못했습니다.');
+    const blob=pdf.output('blob');
     if(!(blob instanceof Blob)||blob.size<100)throw new Error('PDF 파일을 완성하지 못했습니다.');
 
     const url=URL.createObjectURL(blob);
@@ -2033,7 +2056,7 @@ async function downloadAccountingReportPdf(button){
       link.remove();
       setTimeout(()=>URL.revokeObjectURL(url),60000);
     }
-    toast('월별 회계보고서 PDF 다운로드를 시작했습니다.');
+    toast('고화질 월별 회계보고서 PDF 다운로드를 시작했습니다.');
   }catch(error){
     console.error('[DOTT accounting PDF]',error);
     alert('월별 회계보고서 PDF를 생성하지 못했습니다.\n'+(error.message||error));
