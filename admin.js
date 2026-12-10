@@ -1918,81 +1918,91 @@ async function waitPrintWindowImages(doc){
     img.addEventListener('error',()=>reject(new Error('영수증 이미지를 인쇄 창에 불러오지 못했습니다.')),{once:true});
   })));
 }
-async function printAccountingReportWithReceipts(button){
-  const oldText=button?.textContent;
-  const isMobilePrint=/iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches;
-  const printWin=window.open('','_blank');
-  if(!printWin){alert('팝업이 차단되어 PDF 인쇄 화면을 열 수 없습니다. 브라우저에서 팝업을 허용해 주세요.');return}
-
-  printWin.document.open();
-  printWin.document.write('<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>회계 보고서 준비 중</title></head><body style="font-family:Arial,sans-serif;padding:30px;color:#333">회계 보고서와 영수증을 준비하고 있습니다...</body></html>');
-  printWin.document.close();
-
-  if(button){button.disabled=true;button.textContent='영수증 준비 중...'}
-
+// Monthly accounting PDFs: report only, directly downloaded (PC / mobile).
+let accountingReportPdfLibraryPromise=null;
+function ensureAccountingReportPdfLibrary(){
+  if(window.html2pdf)return Promise.resolve(window.html2pdf);
+  if(accountingReportPdfLibraryPromise)return accountingReportPdfLibraryPromise;
+  accountingReportPdfLibraryPromise=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+    script.integrity='sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==';
+    script.crossOrigin='anonymous';
+    script.referrerPolicy='no-referrer';
+    script.onload=()=>window.html2pdf?resolve(window.html2pdf):reject(new Error('PDF 생성 모듈을 초기화하지 못했습니다.'));
+    script.onerror=()=>{script.remove();reject(new Error('PDF 생성 모듈을 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.'));};
+    document.head.appendChild(script);
+  }).catch(error=>{accountingReportPdfLibraryPromise=null;throw error;});
+  return accountingReportPdfLibraryPromise;
+}
+function accountingReportPdfStyles(){
+  // Reuse the report's existing A4 print design, scoped so the live admin UI is unchanged.
+  return printWindowBaseCss().split('.print-receipt-appendix{')[0]
+    .replace(/@page\{[^}]*\}/,'')
+    .replace(/\*\{box-sizing:border-box\}/,'#dott-accounting-pdf, #dott-accounting-pdf *{box-sizing:border-box}')
+    .replace(/html,body\{([^}]*)\}/,'#dott-accounting-pdf{$1}')
+    .replace(/body\{font-size:12px\}/,'#dott-accounting-pdf{font-size:12px}')
+    .replace(/\.accounting-report\.final-report|\.final-report|\.money-in|\.money-out|\.money-payable/g,selector=>'#dott-accounting-pdf '+selector);
+}
+async function downloadAccountingReportPdf(button){
+  const originalLabel=button?.textContent;
+  let staging=null,style=null;
+  if(button){button.disabled=true;button.textContent='PDF 생성 중...';}
   try{
     const report=document.querySelector('.accounting-report.final-report');
     if(!report)throw new Error('회계 보고서 화면을 찾지 못했습니다.');
+    const makePdf=await ensureAccountingReportPdfLibrary();
+    const month=acctMonthKey();
+    const filename='DOTT_'+month.replace('-','')+'_월별회계보고서.pdf';
 
-    const rows=acctRows();
-    const appendix=await buildReceiptAppendixHtml(rows);
-    const title=`도파민 ${accountingMonth.getFullYear()}년 ${accountingMonth.getMonth()+1}월 회계 보고서`;
+    // Use a fixed A4 print width regardless of the device's viewport.
+    // The staging parent is offscreen; the exported child has no offscreen positioning.
+    staging=document.createElement('div');
+    staging.style.cssText='position:fixed;left:-15000px;top:0;width:700px;pointer-events:none;z-index:-1';
+    const exportRoot=document.createElement('div');
+    exportRoot.id='dott-accounting-pdf';
+    exportRoot.style.width='700px';
+    exportRoot.appendChild(report.cloneNode(true));
+    staging.appendChild(exportRoot);
+    style=document.createElement('style');
+    style.textContent=accountingReportPdfStyles();
+    document.head.appendChild(style);
+    document.body.appendChild(staging);
+    if(document.fonts?.ready)await document.fonts.ready;
 
-    const mobileToolbar=isMobilePrint?`
-      <div class="mobile-print-toolbar" id="mobilePrintToolbar">
-        <div>
-          <b>회계 보고서 준비 완료</b>
-          <span>아래 버튼을 눌러 PDF 저장 또는 인쇄를 진행해 주세요.</span>
-        </div>
-        <button type="button" id="mobilePrintButton">PDF 저장 / 인쇄</button>
-      </div>`:'';
+    // Lower the canvas resolution on long/mobile reports to avoid iOS canvas-memory limits.
+    const mobile=/iPad|iPhone|iPod|Android/i.test(navigator.userAgent)||window.matchMedia('(max-width: 700px)').matches;
+    const maxPixels=mobile?10000000:40000000;
+    const scale=Math.min(mobile?1.4:1.8,Math.sqrt(maxPixels/(700*Math.max(exportRoot.scrollHeight,1050))));
+    if(scale<0.65)throw new Error('보고서 내역이 너무 많아 한 번에 PDF로 변환할 수 없습니다.');
+    const blob=await makePdf().set({
+      margin:[12,12,12,12],
+      filename,
+      image:{type:'jpeg',quality:0.96},
+      html2canvas:{scale,backgroundColor:'#fff',windowWidth:1024,scrollY:0,useCORS:true},
+      jsPDF:{unit:'mm',format:'a4',orientation:'portrait',compress:true},
+      pagebreak:{mode:['css','legacy'],avoid:['tr','.fr-card','.fr-total','.fr-unpaidhead','.fr-cat']}
+    }).from(exportRoot).outputPdf('blob');
+    if(!(blob instanceof Blob)||blob.size<100)throw new Error('PDF 파일을 완성하지 못했습니다.');
 
-    const mobileToolbarCss=isMobilePrint?`
-      .mobile-print-toolbar{
-        position:sticky;top:0;z-index:9999;
-        display:flex;align-items:center;justify-content:space-between;gap:10px;
-        padding:12px 14px;margin:0 0 14px;
-        background:#fff8ed;border:1px solid #edc79e;border-radius:10px;
-        box-shadow:0 4px 14px rgba(0,0,0,.08);
-      }
-      .mobile-print-toolbar>div{display:flex;flex-direction:column;gap:2px;min-width:0}
-      .mobile-print-toolbar b{font-size:14px}
-      .mobile-print-toolbar span{font-size:10px;color:#756a60;line-height:1.35}
-      .mobile-print-toolbar button{
-        flex:0 0 auto;border:0;border-radius:9px;padding:11px 13px;
-        background:#f45b22;color:#fff;font-size:13px;font-weight:800;
-      }
-      @media print{.mobile-print-toolbar{display:none!important}}
-    `:'';
-
-    printWin.document.open();
-    printWin.document.write(`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${printWindowBaseCss()}${mobileToolbarCss}</style></head><body>${mobileToolbar}${report.outerHTML}${appendix.html}</body></html>`);
-    printWin.document.close();
-
-    await waitPrintWindowImages(printWin.document);
-
-    if(isMobilePrint){
-      const mobileBtn=printWin.document.getElementById('mobilePrintButton');
-      if(!mobileBtn)throw new Error('모바일 PDF 버튼을 준비하지 못했습니다.');
-      mobileBtn.onclick=()=>{
-        try{
-          printWin.focus();
-          printWin.print();
-        }catch(e){
-          printWin.alert('이 브라우저에서 인쇄창을 열지 못했습니다. Safari에서 다시 시도해 주세요.');
-        }
-      };
-      printWin.focus();
-    }else{
-      await new Promise(r=>setTimeout(r,250));
-      printWin.focus();
-      printWin.print();
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download=filename;
+    link.rel='noopener';
+    document.body.appendChild(link);
+    try{link.click();}finally{
+      link.remove();
+      setTimeout(()=>URL.revokeObjectURL(url),60000);
     }
-  }catch(e){
-    try{printWin.close()}catch(_e){}
-    alert((e.message||e)+'\n\n영수증 별첨을 준비하지 못해 PDF 생성을 중단했습니다.');
+    toast('월별 회계보고서 PDF 다운로드를 시작했습니다.');
+  }catch(error){
+    console.error('[DOTT accounting PDF]',error);
+    alert('월별 회계보고서 PDF를 생성하지 못했습니다.\n'+(error.message||error));
   }finally{
-    if(button){button.disabled=false;button.textContent=oldText||'PDF 생성'}
+    staging?.remove();
+    style?.remove();
+    if(button){button.disabled=false;button.textContent=originalLabel||'PDF 생성';}
   }
 }
 
@@ -2014,7 +2024,7 @@ function reportPanel(p){
     <section class="fr-sec"><h3>3. 전체 거래 내역</h3><table><thead><tr><th>날짜</th><th>수입/지출</th><th>구분</th><th>내용</th><th>관련 회원/거래처</th><th>금액</th><th>잔액</th></tr></thead><tbody>${txRows}</tbody></table></section>
     <section class="fr-sec"><h3>4. 미지급금 요약</h3><div class="fr-unpaidbox"><div class="fr-unpaidhead"><span>현재 지급해야 할 금액</span><strong>${acctMoney(payable)}</strong></div>${payableSummaryHtml(payableRows)}</div><p class="fr-note">※ 미지급금은 회원/운영진이 대신 결제한 금액 중 아직 정산되지 않은 금액을 표시합니다. 일부 지급 시 지급액을 차감하여 남은 미지급금을 자동 계산합니다.</p></section>
   </article>`;
-  wireAcctMonth(p);p.querySelector('#closeMonth')?.addEventListener('click',()=>confirmCloseMonth());p.querySelector('#reopenMonth')?.addEventListener('click',()=>reopenMonth());p.querySelector('#printReport')?.addEventListener('click',e=>printAccountingReportWithReceipts(e.currentTarget));
+  wireAcctMonth(p);p.querySelector('#closeMonth')?.addEventListener('click',()=>confirmCloseMonth());p.querySelector('#reopenMonth')?.addEventListener('click',()=>reopenMonth());p.querySelector('#printReport')?.addEventListener('click',e=>downloadAccountingReportPdf(e.currentTarget));
 }
 function payableSummaryHtml(rows){
   const map={};
