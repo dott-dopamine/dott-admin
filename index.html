@@ -37,4 +37,36 @@
 .dott-admin .dash-bung-note{margin:0;font-size:12px;line-height:1.55;color:#536880;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:1080px){.dott-admin .dash-request-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:700px){.dott-admin .dash-request-grid .dash-wait-actions .wait-answer,.dott-admin .dash-request-grid .dash-wait-actions .wait-delete{flex:0 1 auto;min-width:0;padding:8px 7px}}
+
+/* Dashboard alignment v3: all three dashboard rows share the same center line. */
+.dott-admin .dash-attention-grid,
+.dott-admin .dash-request-grid,
+.dott-admin .dash-cols{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+
+/* Each bung request is a distinct horizontal card. Additional requests scroll sideways. */
+.dott-admin .dash-request-grid .dash-bung-list{
+  display:grid;grid-auto-flow:column;grid-auto-columns:minmax(175px,calc((100% - 10px)/2));
+  gap:10px;align-items:stretch;min-height:58px;max-height:none;padding:2px 0 8px;
+  overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;
+  scroll-snap-type:x proximity;
+}
+.dott-admin .dash-request-grid .dash-bung-list:not(:has(>.dash-bung-item)){display:block;overflow:visible;padding:0}
+.dott-admin .dash-request-grid .dash-bung-list>.dash-empty{min-width:0}
+.dott-admin .dash-request-grid .dash-bung-item{
+  min-width:0;min-height:132px;max-height:184px;padding:13px 12px;
+  border:1px solid #cbd9ec;border-top:3px solid #6484b1;border-radius:11px;background:#f2f6fc;
+  display:flex;flex-direction:column;gap:8px;overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;
+  scroll-snap-align:start
+}
+.dott-admin .dash-request-grid .dash-bung-item:first-child{border-top:3px solid #6484b1}
+.dott-admin .dash-request-grid .dash-bung-title{font-size:14px;line-height:1.45;color:#263e5f}
+.dott-admin .dash-request-grid .dash-bung-meta{font-size:11px;line-height:1.4;color:#6e819b}
+.dott-admin .dash-request-grid .dash-bung-note{padding-top:8px;border-top:1px solid #dce5f1;color:#405674;font-size:12px;line-height:1.55}
+.dott-admin #dashBungCount{display:inline-flex;background:#e8effa;color:#3f5f8b;border-radius:6px;padding:3px 7px;font-weight:750}
+@media(max-width:1080px){
+  .dott-admin .dash-attention-grid,.dott-admin .dash-request-grid,.dott-admin .dash-cols{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:490px){
+  .dott-admin .dash-request-grid .dash-bung-list{grid-auto-columns:minmax(160px,calc((100% - 10px)/2))}
+}
 </style></head><body class="dott-admin"><div class="shell" id="app"><main class="loading">관리실 연결 중…</main></div><div class="modal-backdrop" id="modal"></div><script src="bootstrap.js?v=admin-20261210-accounting-pdf-hidpi-v3" data-entry="admin.js?entry=admin-20261221-dashboard-bung-v2"></script></body></html>
