@@ -69,4 +69,11 @@
 @media(max-width:490px){
   .dott-admin .dash-request-grid .dash-bung-list{grid-auto-columns:minmax(160px,calc((100% - 10px)/2))}
 }
-</style></head><body class="dott-admin"><div class="shell" id="app"><main class="loading">관리실 연결 중…</main></div><div class="modal-backdrop" id="modal"></div><script src="bootstrap.js?v=admin-20261210-accounting-pdf-hidpi-v3" data-entry="admin.js?entry=admin-20261221-dashboard-bung-v2"></script></body></html>
+
+/* Compact dashboard heading: move date and LIVE DATA above the four statistics. */
+.dott-admin .admin-hero.admin-hero-dashboard{padding-bottom:18px}
+.dott-admin .admin-hero-dashboard .dashboard-hero-meta{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.dott-admin .admin-hero-dashboard .dashboard-hero-meta p{margin:0;font-size:12px;color:#687e96;line-height:1.5}
+.dott-admin .admin-hero-dashboard .dash-live{border:1px solid #d0deeb;background:#edf6f2;color:#376c5b;gap:5px;padding:4px 8px;font-size:10px;line-height:1.2}
+.dott-admin #panel>.dash-stats:first-child{margin-top:0}
+</style></head><body class="dott-admin"><div class="shell" id="app"><main class="loading">관리실 연결 중…</main></div><div class="modal-backdrop" id="modal"></div><script src="bootstrap.js?v=admin-20261210-accounting-pdf-hidpi-v3" data-entry="admin.js?entry=admin-20261221-dashboard-compact-v4"></script></body></html>
