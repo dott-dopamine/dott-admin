@@ -302,6 +302,36 @@ function dashboardWaitRequestsHtml(){
   </section>`;
 }
 
+
+function dashboardBungRequestsHtml(){
+  return `<section class="dash-card dash-bung-card">
+    <div class="dash-card-head"><div><h3>벙 요청소 💌</h3><p id="dashBungCount">회원이 요청한 벙</p></div><button type="button" class="dash-link" data-open-tab="bungRequests">전체 보기 →</button></div>
+    <div class="dash-bung-list" id="dashBungList" role="status" aria-live="polite"><div class="dash-empty">벙 요청을 불러오는 중입니다.</div></div>
+  </section>`;
+}
+
+async function loadDashboardBungRequests(p){
+  const list=p.querySelector('#dashBungList'),count=p.querySelector('#dashBungCount');
+  if(!list||!count)return;
+  if(dottAdminRole!=='owner'&&dottAdminRole!=='admin'){list.innerHTML='<div class="dash-empty">운영진 권한이 필요합니다.</div>';return;}
+  try{
+    const rows=await fetchBungRequests();
+    if(!list.isConnected||tab!=='dashboard'||(dottAdminRole!=='owner'&&dottAdminRole!=='admin'))return;
+    count.textContent=rows.length+'건 접수됨';
+    const fmt=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?'-':d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})};
+    list.innerHTML=rows.length?rows.map(row=>`<article class="dash-bung-item">
+      <strong class="dash-bung-title">${esc(row.requested_title||'벙 제목 없음')}</strong>
+      <div class="dash-bung-meta"><b>${esc(row.requester_name||'-')}</b><time>${esc(fmt(row.created_at))}</time></div>
+      ${row.note?`<p class="dash-bung-note">${esc(row.note)}</p>`:''}
+    </article>`).join(''):'<div class="dash-empty">접수된 벙 요청이 없습니다.</div>';
+  }catch(error){
+    if(!list.isConnected||tab!=='dashboard')return;
+    count.textContent='조회 실패';
+    list.innerHTML='<div class="dash-empty">벙 요청을 불러오지 못했습니다. <button type="button" class="dash-link" data-retry-bung>다시 불러오기</button></div>';
+    list.querySelector('[data-retry-bung]').onclick=()=>{count.textContent='회원이 요청한 벙';list.innerHTML='<div class="dash-empty">벙 요청을 불러오는 중입니다.</div>';loadDashboardBungRequests(p);};
+  }
+}
+
 function dashboardPanel(p){
   const today=todayYmd();
   const upcoming=[...(data.schedules||[])].filter(x=>!x.wait_replaced&&String(x.event_date||'')>=today&&!isCancelledStatus(x.status)).sort((a,b)=>String(a.event_date||'').localeCompare(String(b.event_date||''))||String(a.event_time||'').localeCompare(String(b.event_time||'')));
@@ -318,7 +348,7 @@ function dashboardPanel(p){
   p.innerHTML=`<section class="dash-welcome"><div><span class="dash-overline">OVERVIEW</span><h2>오늘의 운영 현황</h2><p>${esc(fmtDate(today))} 기준 · 기존 DOTT 데이터와 연결</p></div><span class="dash-live"><i></i> LIVE DATA</span></section>
     <div class="dash-stats">${stat('활동 회원',num('출석',members.length),'탈퇴 회원 제외')}${stat('예정된 예약',num('일정',upcoming.length),'오늘 이후 · 취소 제외')}${stat('게임 보유목록',adminLoadWarnings.some(x=>['보드게임','머더미스터리','추리게임'].includes(x))?'확인 필요':games.toLocaleString('ko-KR'),'보드게임 · 머미 · 추리')}${stat('이번 달 회비 미납',adminLoadWarnings.some(x=>['출석','회비'].includes(x))?'확인 필요':pending.toLocaleString('ko-KR'),'회비 기록 기준 · 확인용 추정')}</div>
     ${dashboardAttendanceAlerts()}
-    ${dashboardWaitRequestsHtml()}
+    <div class="dash-request-grid">${dashboardWaitRequestsHtml()}${dashboardBungRequestsHtml()}</div>
     <div class="dash-cols"><section class="dash-card"><div class="dash-card-head"><div><h3>예정된 일정</h3><p>가까운 일정 6건</p></div><button class="dash-link" data-open-tab="schedules">전체 보기 →</button></div>${adminLoadWarnings.includes('일정')?'<div class="dash-empty">일정 데이터를 불러오지 못했습니다. 새로고침해 주세요.</div>':upcomingHtml}</section>
     <section class="dash-card"><div class="dash-card-head"><div><h3>빠른 관리</h3><p>자주 사용하는 운영 메뉴</p></div></div><div class="dash-shortcuts">${go('schedules','예약 관리','일정 등록 · 수정')}${go('attendance','회원 · 출석','활동 현황 확인')}${go('accounting','회비 · 회계','월별 납부 · 장부')}${go('stats','운영 통계','월별 벙 · 회비 통계')}${go('boardgame','게임 관리','목록 · 소유주')}</div></section></div>
     <div class="dash-footnote">※ 회비 미납 수는 현재 활동 회원과 해당 월 납부·면제 기록을 기준으로 계산한 참고값입니다. 실시간 변경사항은 새로고침 후 반영됩니다.</div>`;
@@ -346,6 +376,7 @@ function dashboardPanel(p){
     }catch(e){alert(e.message||e);btn.disabled=false}
   });
   p.querySelectorAll('[data-attention-filter]').forEach(b=>b.onclick=()=>{attendanceFilter=b.dataset.attentionFilter;attendanceMode='manage';tab='attendance';renderAdmin()});
+  loadDashboardBungRequests(p);
 }
 
 function scheduleMonthLabel(){return `${scheduleCursor.getFullYear()}년 ${scheduleCursor.getMonth()+1}월`}

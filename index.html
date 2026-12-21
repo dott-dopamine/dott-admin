@@ -14,4 +14,27 @@
   .dott-admin .schedule-modal .schedule-mobile-delete{display:inline-flex;align-items:center;justify-content:center;margin-right:auto}
   .dott-admin .schedule-modal .modal-body{overflow-y:auto;overscroll-behavior:contain}
 }
-</style></head><body class="dott-admin"><div class="shell" id="app"><main class="loading">관리실 연결 중…</main></div><div class="modal-backdrop" id="modal"></div><script src="bootstrap.js?v=admin-20261210-accounting-pdf-hidpi-v3" data-entry="admin.js?entry=admin-20261221-bung-requests-v1"></script></body></html>
+
+/* Dashboard: schedule waits and bung requests share a 50/50 row. */
+.dott-admin .dash-request-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:16px 0;align-items:stretch}
+.dott-admin .dash-request-grid>.dash-card{margin:0;min-width:0}
+.dott-admin .dash-request-grid .dash-card-head{gap:8px;margin-bottom:10px}
+.dott-admin .dash-request-grid .dash-card-head>div{min-width:0}
+.dott-admin .dash-request-grid .dash-wait-list,.dott-admin .dash-request-grid .dash-bung-list{max-height:400px;min-height:58px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;min-width:0}
+.dott-admin .dash-request-grid .dash-wait-item{grid-template-columns:minmax(48px,auto) minmax(0,1fr) auto;gap:6px 9px;padding:12px 2px;align-items:start}
+.dott-admin .dash-request-grid .dash-wait-date{grid-column:1;grid-row:1/span 2}
+.dott-admin .dash-request-grid .dash-wait-event{grid-column:2;grid-row:1}
+.dott-admin .dash-request-grid .dash-wait-event strong{white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+.dott-admin .dash-request-grid .dash-wait-event span{overflow-wrap:anywhere}
+.dott-admin .dash-request-grid .dash-wait-category{grid-column:3;grid-row:1;justify-self:end}
+.dott-admin .dash-request-grid .dash-wait-request{grid-column:2/-1;grid-row:2;flex-wrap:wrap;gap:5px;overflow-wrap:anywhere}
+.dott-admin .dash-request-grid .dash-wait-actions{grid-column:1/-1;grid-row:3;display:flex;flex-wrap:wrap;flex-direction:row;justify-content:flex-end;align-items:center;gap:5px}
+.dott-admin .dash-bung-item{padding:12px 2px;border-top:1px solid var(--line);min-width:0;display:flex;flex-direction:column;gap:6px}
+.dott-admin .dash-bung-item:first-child{border-top:0}
+.dott-admin .dash-bung-title{font-size:13px;color:#2f415b;overflow-wrap:anywhere}
+.dott-admin .dash-bung-meta{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:11px;color:#72839a;overflow-wrap:anywhere}
+.dott-admin .dash-bung-meta b{color:#425873;font-weight:700}
+.dott-admin .dash-bung-note{margin:0;font-size:12px;line-height:1.55;color:#536880;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:1080px){.dott-admin .dash-request-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.dott-admin .dash-request-grid .dash-wait-actions .wait-answer,.dott-admin .dash-request-grid .dash-wait-actions .wait-delete{flex:0 1 auto;min-width:0;padding:8px 7px}}
+</style></head><body class="dott-admin"><div class="shell" id="app"><main class="loading">관리실 연결 중…</main></div><div class="modal-backdrop" id="modal"></div><script src="bootstrap.js?v=admin-20261210-accounting-pdf-hidpi-v3" data-entry="admin.js?entry=admin-20261221-dashboard-bung-v2"></script></body></html>
