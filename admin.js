@@ -147,7 +147,7 @@ function renderAdmin(){
   const tabs=[['dashboard','대시보드'],['stats','운영 통계'],['schedules','일정 관리'],['bungRequests','벙 요청소 💌'],['attendance','출석 관리'],['notices','공지 관리'],['boardgame','보드게임'],['murder','머더미스터리'],['deduction','추리게임'],['rentals','대여 관리'],['accounting','회비 · 회계'],['settings','관리자 설정']];
   const loadWarning=adminLoadWarnings.length?`<div class="info-box admin-load-warning">⚠ ${adminLoadWarnings.join(' · ')} 데이터를 최신 상태로 불러오지 못했습니다. 네트워크가 안정되면 새로고침해 주세요.</div>`:'';
   const navGroups=[['운영 관리',['dashboard','stats','schedules','bungRequests','attendance']],['콘텐츠 관리',['notices','boardgame','murder','deduction','rentals']],['재무 · 설정',['accounting','settings']]];
-  const titles={dashboard:['통합 대시보드','도트의 운영 현황을 한눈에 확인하세요.'],stats:['운영 통계','월별 벙 현황 · 회비 납부 · 최근 출석을 확인합니다.'],schedules:['일정 관리','예약 일정과 이용 현황을 관리합니다.'],bungRequests:['벙 요청소 💌','회원이 요청한 벙을 확인하고 삭제합니다.'],attendance:['출석 관리','회원 활동 내역을 관리합니다.'],notices:['공지 관리','회원에게 표시할 공지사항을 관리합니다.'],boardgame:['보드게임','보유 게임과 소유주를 관리합니다.'],murder:['머더미스터리','시나리오 목록을 관리합니다.'],deduction:['추리게임','추리게임 목록을 관리합니다.'],rentals:['대여 관리','QR을 찍지 않고 대여한 게임도 여기서 직접 등록할 수 있어요. 대여 등록 시 게임 목록의 상태가 대여중으로 변경됩니다. 반납은 아래 반납완료 버튼으로 처리해 주세요.'],accounting:['회비 · 회계','납부·지출·월 마감 내역을 관리합니다.'],settings:['관리자 설정','내 계정 · 홈페이지 문구 · 백업 · 운영진 권한을 관리합니다.']};
+  const titles={dashboard:['통합 대시보드','도트의 운영 현황을 한눈에 확인하세요.'],stats:['운영 통계','월별 벙 현황 · 회비 납부 · 최근 출석을 확인합니다.'],schedules:['일정 관리','예약 일정과 이용 현황을 관리합니다.'],bungRequests:['벙 요청소 💌','회원이 요청한 벙을 확인하고 처리 이력을 관리합니다.'],attendance:['출석 관리','회원 활동 내역을 관리합니다.'],notices:['공지 관리','회원에게 표시할 공지사항을 관리합니다.'],boardgame:['보드게임','보유 게임과 소유주를 관리합니다.'],murder:['머더미스터리','시나리오 목록을 관리합니다.'],deduction:['추리게임','추리게임 목록을 관리합니다.'],rentals:['대여 관리','QR을 찍지 않고 대여한 게임도 여기서 직접 등록할 수 있어요. 대여 등록 시 게임 목록의 상태가 대여중으로 변경됩니다. 반납은 아래 반납완료 버튼으로 처리해 주세요.'],accounting:['회비 · 회계','납부·지출·월 마감 내역을 관리합니다.'],settings:['관리자 설정','내 계정 · 홈페이지 문구 · 백업 · 운영진 권한을 관리합니다.']};
   const [pageTitle,pageDesc]=titles[tab]||titles.dashboard;
   const heroDescription=tab==='dashboard'?`<div class="dashboard-hero-meta"><p>${esc(fmtDate(todayYmd()))} 기준 · 기존 DOTT 데이터와 연결</p><span class="dash-live"><i></i> LIVE DATA</span></div>`:`<p>${pageDesc}</p>`;
   app.innerHTML=`${nav('admin')}<div class="admin-layout"><aside class="admin-sidebar"><div class="sidebar-label">DOTT WORKSPACE</div><div class="sidebar-nav">${navGroups.map(([group,ids])=>`<div class="nav-group"><div class="nav-group-title">${group}</div>${ids.map(id=>{const item=tabs.find(x=>x[0]===id);return `<button class="tab ${tab===id?'active':''}" data-tab="${id}">${item?.[1]||id}</button>`}).join('')}</div>`).join('')}</div><div class="sidebar-bottom"><span class="status-dot"></span> 공통 Supabase 연결</div></aside><main class="admin-wrap"><section class="admin-hero${tab==='dashboard'?' admin-hero-dashboard':''}"><div><span class="eyebrow">DOTT / OPERATIONS</span><h1>${pageTitle}</h1>${heroDescription}</div><div class="toolbar">${tab==='rentals'?'<button class="btn primary rental-manual-add" id="manualRentalAdd" type="button">+ 수동 대여 등록</button>':''}${tab==='deduction'?'<button class="btn" id="deductionDescriptionOpen" type="button">하단 설명문구</button>':tab==='boardgame'?'<button class="btn" id="boardgameDescriptionOpen" type="button">하단 설명문구</button>':tab==='murder'?'<button class="btn" id="murderDescriptionOpen" type="button">하단 설명문구</button><button class="btn" id="murderRulesOpen" type="button">이용수칙</button>':''}<a class="btn" href="${esc(CFG.publicSiteUrl)}" target="_blank" rel="noopener noreferrer">↗ 회원 사이트</a><button class="btn" id="refreshData" type="button">↻ 새로고침</button><button class="btn" id="logout" type="button">로그아웃</button></div></section>${loadWarning}<div id="panel"></div></main></div>${footer()}`;
@@ -196,40 +196,58 @@ function renderPanel(){
 
 
 
-/* 벙 요청소 v1.0 · 운영진 전용. 기존 로그인 및 RLS로 조회·삭제 권한 적용. */
-async function fetchBungRequests(){
+/* 벙 요청소 v1.1 · 2026-12-22 · 완료 이력 보존 */
+async function fetchBungRequests(pendingOnly=false){
   const rows=[],limit=200;
   for(let offset=0;;offset+=limit){
-    const batch=await restSelect('bung_requests','select=id,requester_name,requested_title,note,created_at&order=created_at.desc,id.desc&limit='+limit+'&offset='+offset,'벙 요청',true);
+    const batch=await restSelect('bung_requests','select=id,requester_name,requested_title,note,created_at,processed_by,completed_at&order=created_at.desc,id.desc'+(pendingOnly?'&completed_at=is.null':'')+'&limit='+limit+'&offset='+offset,'벙 요청',true);
     if(!Array.isArray(batch))throw new Error('요청 목록 형식 오류');
     rows.push(...batch);if(batch.length<limit)break;
   }
   return rows;
 }
+let bungShowCompleted=false;
 async function bungRequestsPanel(p){
   if(dottAdminRole!=='owner'&&dottAdminRole!=='admin'){p.textContent='운영진 권한이 필요합니다.';return;}
-  p.innerHTML='<div class="info-box" role="status">벙 요청 내역을 불러오는 중입니다.</div>';
+  p.textContent='벙 요청 내역을 불러오는 중입니다.';
   try{
     const rows=await fetchBungRequests();
     if(!p.isConnected||tab!=='bungRequests')return;
-    const fmt=x=>{const d=new Date(x);return Number.isNaN(d.getTime())?'-':d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})};
-    p.innerHTML=`<div class="admin-tools"><div>${rows.length}건 접수됨</div></div><div class="table-wrap"><table class="table"><thead><tr><th>요청자 이름</th><th>희망하는 벙</th><th>요청사항</th><th>접수 일시</th><th>관리</th></tr></thead><tbody>${rows.map(x=>`<tr><td style="overflow-wrap:anywhere">${esc(x.requester_name)}</td><td style="overflow-wrap:anywhere"><b>${esc(x.requested_title)}</b></td><td style="white-space:pre-wrap;overflow-wrap:anywhere;min-width:110px">${esc(x.note||'-')}</td><td>${esc(fmt(x.created_at))}</td><td><button type="button" class="btn danger" data-bung-delete="${esc(x.id)}">삭제</button></td></tr>`).join('')||'<tr><td colspan="5">접수된 벙 요청이 없습니다.</td></tr>'}</tbody></table></div>`;
-    let deleting=false;
-    p.querySelectorAll('[data-bung-delete]').forEach(button=>button.onclick=async()=>{
-      if(deleting||!confirm('이 벙 요청을 삭제할까요?'))return;
-      deleting=true;button.disabled=true;
-      try{
-        const result=await restWrite('DELETE','bung_requests',{id:button.dataset.bungDelete,prefer:'return=representation'});
-        if(!Array.isArray(result)||result.length!==1||String(result[0].id)!==button.dataset.bungDelete)throw new Error('삭제 결과를 확인하지 못했습니다. 최신 목록을 확인해 주세요.');
-        if(p.isConnected&&tab==='bungRequests'){toast('벙 요청을 삭제했습니다.');await bungRequestsPanel(p);}
-      }catch(error){if(p.isConnected){alert(error.message||'삭제에 실패했습니다.');button.disabled=false}}
-      finally{deleting=false}
-    });
-  }catch(error){
-    if(!p.isConnected||tab!=='bungRequests')return;
-    p.innerHTML='<div class="info-box" role="alert">벙 요청 내역을 불러오지 못했습니다. 운영진 권한과 네트워크를 확인해 주세요.</div><button type="button" class="btn" id="retryBungRequests">다시 불러오기</button>';
-    p.querySelector('#retryBungRequests').onclick=()=>bungRequestsPanel(p);
-  }
+    const fmt=x=>x?new Date(x).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'-';
+    const pending=rows.filter(x=>!x.completed_at),done=rows.filter(x=>x.completed_at);
+    const visible=bungShowCompleted?done:pending;
+    p.innerHTML='<div class="admin-tools" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="bungPending">미처리 ('+pending.length+')</button><button class="btn" id="bungDone">처리 완료 ('+done.length+')</button></div><div id="bungRows" style="display:grid;gap:12px"></div>';
+    p.querySelector(bungShowCompleted?'#bungDone':'#bungPending').classList.add('primary');
+    p.querySelector('#bungPending').onclick=()=>{bungShowCompleted=false;bungRequestsPanel(p)};
+    p.querySelector('#bungDone').onclick=()=>{bungShowCompleted=true;bungRequestsPanel(p)};
+    const list=p.querySelector('#bungRows');
+    if(!visible.length)list.textContent='해당 요청이 없습니다.';
+    let busy=false;
+    for(const x of visible){
+      const item=document.createElement('article');item.className='card';item.style.cssText='padding:14px;overflow-wrap:anywhere';
+      const title=document.createElement('strong');title.textContent=x.requested_title;
+      const meta=document.createElement('p');meta.textContent='요청자: '+x.requester_name+' · '+fmt(x.created_at);
+      const note=document.createElement('p');note.style.whiteSpace='pre-wrap';note.textContent=x.note||'요청사항 없음';
+      const actions=document.createElement('div');actions.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+      const input=document.createElement('input');input.className='field';input.placeholder='처리자 이름';input.maxLength=80;input.setAttribute('aria-label','처리자 이름');input.style.cssText='flex:1 1 140px;min-width:0';
+      const button=document.createElement('button');button.type='button';button.className='btn '+(x.completed_at?'':'primary');button.textContent=x.completed_at?'완료 취소':'완료 처리';
+      if(x.completed_at){const info=document.createElement('p');info.textContent='처리자: '+x.processed_by+' · 완료: '+fmt(x.completed_at);actions.append(info)}else actions.append(input);
+      actions.append(button);item.append(title,meta,note,actions);list.append(item);
+      button.onclick=async()=>{
+        if(busy)return;
+        const name=input.value.trim();
+        if(!x.completed_at&&!name){input.focus();alert('처리자 이름을 입력해 주세요.');return}
+        if(x.completed_at&&!confirm('미처리 상태로 되돌릴까요?'))return;
+        busy=true;button.disabled=true;
+        try{
+          const row=x.completed_at?{processed_by:null,completed_at:null}:{processed_by:name,completed_at:new Date().toISOString()};
+          const result=await restWrite('PATCH','bung_requests',{id:x.id,row,query:x.completed_at?'completed_at=eq.'+encodeURIComponent(x.completed_at):'completed_at=is.null'});
+          if(!Array.isArray(result)||result.length!==1)throw new Error('다른 운영진이 먼저 처리했거나 권한이 없습니다. 목록을 새로고침해 주세요.');
+          if(p.isConnected&&tab==='bungRequests'){toast(x.completed_at?'완료를 취소했습니다.':'완료 처리했습니다.');await bungRequestsPanel(p)}
+        }catch(e){alert(e.message);button.disabled=false}finally{busy=false}
+      };
+    }
+  }catch(e){if(p.isConnected&&tab==='bungRequests'){p.textContent='요청 내역을 불러오지 못했습니다.';const retry=document.createElement('button');retry.className='btn';retry.textContent='다시 불러오기';retry.onclick=()=>bungRequestsPanel(p);p.append(retry)}}
 }
 
 function statsPanel(panel){
@@ -316,15 +334,15 @@ async function loadDashboardBungRequests(p){
   if(!list||!count)return;
   if(dottAdminRole!=='owner'&&dottAdminRole!=='admin'){list.innerHTML='<div class="dash-empty">운영진 권한이 필요합니다.</div>';return;}
   try{
-    const rows=await fetchBungRequests();
+    const rows=await fetchBungRequests(true);
     if(!list.isConnected||tab!=='dashboard'||(dottAdminRole!=='owner'&&dottAdminRole!=='admin'))return;
-    count.textContent=rows.length+'건 접수됨';
+    count.textContent=rows.length+'건 미처리';
     const fmt=value=>{const d=new Date(value);return Number.isNaN(d.getTime())?'-':d.toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false})};
     list.innerHTML=rows.length?rows.map(row=>`<article class="dash-bung-item">
       <strong class="dash-bung-title">${esc(row.requested_title||'벙 제목 없음')}</strong>
       <div class="dash-bung-meta"><b>${esc(row.requester_name||'-')}</b><time>${esc(fmt(row.created_at))}</time></div>
       ${row.note?`<p class="dash-bung-note">${esc(row.note)}</p>`:''}
-    </article>`).join(''):'<div class="dash-empty">접수된 벙 요청이 없습니다.</div>';
+    </article>`).join(''):'<div class="dash-empty">미처리 벙 요청이 없습니다.</div>';
   }catch(error){
     if(!list.isConnected||tab!=='dashboard')return;
     count.textContent='조회 실패';
