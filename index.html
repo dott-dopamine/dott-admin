@@ -76,4 +76,16 @@
 .dott-admin .admin-hero-dashboard .dashboard-hero-meta p{margin:0;font-size:12px;color:#687e96;line-height:1.5}
 .dott-admin .admin-hero-dashboard .dash-live{border:1px solid #d0deeb;background:#edf6f2;color:#376c5b;gap:5px;padding:4px 8px;font-size:10px;line-height:1.2}
 .dott-admin #panel>.dash-stats:first-child{margin-top:0}
+/* 벙 요청소 v1.2 · 2026-12-22 · responsive card grid */
+.dott-admin #panel:has(#bungRows)>.admin-tools{justify-content:flex-start;gap:8px}
+.dott-admin #bungRows{grid-template-columns:repeat(4,minmax(0,1fr));align-items:stretch}
+.dott-admin #bungRows>article{display:flex;flex-direction:column;min-width:0;min-height:190px;gap:8px;margin:0}
+.dott-admin #bungRows>article>strong{font-size:15px;line-height:1.4}
+.dott-admin #bungRows>article>p{margin:0;font-size:13px;line-height:1.5}
+.dott-admin #bungRows>article>p:nth-child(2){color:#687e96;font-size:12px}
+.dott-admin #bungRows>article>div:last-child{margin-top:auto;padding-top:8px}
+.dott-admin #bungRows>article>div:last-child>.field{width:0;flex:1 1 90px!important;min-width:0}
+.dott-admin #bungRows>article>div:last-child>.btn{flex:0 0 auto;white-space:nowrap}
+@media(max-width:1250px){.dott-admin #bungRows{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.dott-admin #bungRows{grid-template-columns:minmax(0,1fr)}}
 </style></head><body class="dott-admin"><div class="shell" id="app"><main class="loading">관리실 연결 중…</main></div><div class="modal-backdrop" id="modal"></div><script src="bootstrap.js?v=admin-20261210-accounting-pdf-hidpi-v3" data-entry="admin.js?entry=20261222-bung-completion-v11"></script></body></html>
